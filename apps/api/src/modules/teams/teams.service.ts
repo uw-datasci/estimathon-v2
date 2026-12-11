@@ -2,7 +2,7 @@ import type { Team } from "@estimathon/types";
 import { HttpError } from "../events/events.service";
 import { EventsRepository } from "../events/events.repository";
 import { QuestionsRepository } from "../questions/questions.repository";
-import { computeTeamScore } from "../../utils/scoring";
+import { compareTeamScores, computeTeamScore } from "../../utils/scoring";
 import type { EventHub } from "../realtime/event-hub";
 import { SubmissionsRepository } from "../submissions/submissions.repository";
 import { TeamsRepository } from "./teams.repository";
@@ -137,7 +137,7 @@ export class TeamsService {
       answer: q.answer ?? 0,
     }));
 
-    return Promise.all(
+    const rows = await Promise.all(
       teams.map(async (team) => {
         const [memberRows, subs] = await Promise.all([
           this.repository.listMembers(team.id),
@@ -163,5 +163,6 @@ export class TeamsService {
         };
       })
     );
+    return rows.sort((a, b) => compareTeamScores(a.score, b.score));
   }
 }

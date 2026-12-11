@@ -87,3 +87,21 @@ export function computeTeamScore(
     evaluations,
   };
 }
+
+interface RankableScore {
+  score: number;
+  goodIntervals: number;
+  submissionCount: number;
+}
+
+/**
+ * Leaderboard ordering: lower score first, then more good intervals,
+ * then fewer submissions. Use with Array.prototype.sort.
+ */
+export function compareTeamScores(a: RankableScore, b: RankableScore): number {
+  return (
+    a.score - b.score ||
+    b.goodIntervals - a.goodIntervals ||
+    a.submissionCount - b.submissionCount
+  );
+}

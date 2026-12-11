@@ -4,7 +4,7 @@ import { EventsRepository } from "../events/events.repository";
 import { QuestionsRepository } from "../questions/questions.repository";
 import { SubmissionsRepository } from "../submissions/submissions.repository";
 import { TeamsRepository } from "../teams/teams.repository";
-import { computeTeamScore } from "../../utils/scoring";
+import { compareTeamScores, computeTeamScore } from "../../utils/scoring";
 import type { EventHub } from "../realtime/event-hub";
 
 export class LeaderboardService {
@@ -64,12 +64,7 @@ export class LeaderboardService {
       })
     );
 
-    return entries.sort(
-      (a, b) =>
-        a.score - b.score ||
-        b.goodIntervals - a.goodIntervals ||
-        a.submissionCount - b.submissionCount
-    );
+    return entries.sort(compareTeamScores);
   }
 
   async publishLeaderboard(eventId: string): Promise<LeaderboardEntry[]> {

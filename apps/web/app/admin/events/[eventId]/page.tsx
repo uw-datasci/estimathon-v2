@@ -7,6 +7,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { EventForm } from "@/components/admin/event-form";
 import { EventLifecycleActions } from "@/components/admin/event-lifecycle-actions";
 import { EventHighlights } from "@/components/admin/event-highlights";
+import { EventWinners } from "@/components/admin/event-winners";
 import { proxyApiJson } from "@/lib/api/proxy";
 import { getAccessToken } from "@/lib/auth/session";
 import { formatRange, statusVariant } from "@/lib/event/helpers";
@@ -43,6 +44,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     finishedCount: 0,
   };
   const leaderboard = leaderboardResult.data?.leaderboard ?? [];
+  const hasEnded = event.status === "ended" || event.status === "archived";
 
   return (
     <AdminShell
@@ -82,6 +84,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
             </dl>
           </CardContent>
         </Card>
+
+        {hasEnded && <EventWinners leaderboard={leaderboard} />}
 
         <EventHighlights
           eventId={event.id}

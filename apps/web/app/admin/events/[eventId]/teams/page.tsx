@@ -52,6 +52,7 @@ export default async function AdminTeamsPage({
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-12">#</TableHead>
             <TableHead>Code</TableHead>
             <TableHead>Name</TableHead>
             <TableHead className="text-right">Members</TableHead>
@@ -62,13 +63,14 @@ export default async function AdminTeamsPage({
         <TableBody>
           {teams.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={5} className="text-center text-muted-foreground">
+              <TableCell colSpan={6} className="text-center text-muted-foreground">
                 No teams yet.
               </TableCell>
             </TableRow>
           ) : (
-            teams.map(({ team, members, score }) => (
+            teams.map(({ team, members, score }, index) => (
               <TableRow key={team.id}>
+                <TableCell className="font-medium tabular-nums">{index + 1}</TableCell>
                 <TableCell className="font-mono">{team.code}</TableCell>
                 <TableCell>{team.name ?? "-"}</TableCell>
                 <TableCell className="text-right tabular-nums">{members.length}</TableCell>
