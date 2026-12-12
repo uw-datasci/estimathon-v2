@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Trophy } from "lucide-react";
+import { Button } from "@estimathon/ui/components/button";
 import {
   Card,
   CardAction,
@@ -10,7 +12,7 @@ import {
 } from "@estimathon/ui/components/card";
 import { Podium } from "@/components/leaderboard/podium";
 import { TeamMemberList } from "@/components/admin/team-member-list";
-import { ExpandAllButton, ExpandChevron, useExpandedSet } from "@/components/admin/expandable";
+import { ExpandChevron } from "@/components/admin/expandable";
 import type { AdminTeamMember, LeaderboardEntry } from "@estimathon/types";
 
 interface EventWinnersProps {
@@ -20,8 +22,8 @@ interface EventWinnersProps {
 }
 
 export function EventWinners({ leaderboard, rosters }: EventWinnersProps) {
-  const podiumIds = leaderboard.slice(0, 3).map((e) => e.teamId);
-  const { isOpen, toggle, allOpen, toggleAll } = useExpandedSet(podiumIds);
+  // One toggle for the whole podium: all three rosters open/close together.
+  const [showMembers, setShowMembers] = useState(false);
 
   return (
     <Card>
@@ -30,9 +32,17 @@ export function EventWinners({ leaderboard, rosters }: EventWinnersProps) {
           <Trophy className="size-4" aria-hidden />
           Winners
         </CardTitle>
-        {podiumIds.length > 0 && (
+        {leaderboard.length > 0 && (
           <CardAction>
-            <ExpandAllButton allOpen={allOpen} onToggle={toggleAll} />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={showMembers}
+              onClick={() => setShowMembers((v) => !v)}
+            >
+              <ExpandChevron open={showMembers} />
+              {showMembers ? "Hide members" : "Show members"}
+            </Button>
           </CardAction>
         )}
       </CardHeader>
@@ -43,31 +53,11 @@ export function EventWinners({ leaderboard, rosters }: EventWinnersProps) {
           <Podium
             entries={leaderboard}
             medals
-            renderDetails={(entry) => {
-              const members = rosters[entry.teamId] ?? [];
-              const open = isOpen(entry.teamId);
-              const panelId = `winner-${entry.teamId}-members`;
-              return (
-                <div className="grid gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggle(entry.teamId)}
-                    aria-expanded={open}
-                    aria-controls={panelId}
-                    aria-label={`${open ? "Hide" : "Show"} members of ${entry.name ?? entry.code}`}
-                    className="mx-auto flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <ExpandChevron open={open} className="size-3.5" />
-                    {members.length} member{members.length === 1 ? "" : "s"}
-                  </button>
-                  {open && (
-                    <div id={panelId}>
-                      <TeamMemberList members={members} compact />
-                    </div>
-                  )}
-                </div>
-              );
-            }}
+            renderDetails={
+              showMembers
+                ? (entry) => <TeamMemberList members={rosters[entry.teamId] ?? []} compact />
+                : undefined
+            }
           />
         )}
       </CardContent>
