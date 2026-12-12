@@ -1,5 +1,5 @@
-import type { AdminTeamRow, Team } from "@estimathon/types";
-import type { ProfileCache } from "../../plugins/profile-cache";
+import type { AdminTeamMember, AdminTeamRow, Team } from "@estimathon/types";
+import type { ProfileCache, ProfileFields } from "../../plugins/profile-cache";
 import { HttpError } from "../events/events.service";
 import { EventsRepository } from "../events/events.repository";
 import { QuestionsRepository } from "../questions/questions.repository";
@@ -7,7 +7,7 @@ import { compareTeamScores, computeTeamScore } from "../../utils/scoring";
 import type { EventHub } from "../realtime/event-hub";
 import { SubmissionsRepository } from "../submissions/submissions.repository";
 import { TeamsRepository } from "./teams.repository";
-import type { CreateTeamInput } from "./teams.types";
+import type { CreateTeamInput, MemberIdentity, TeamMemberRow } from "./teams.types";
 
 const CODE_MIN = 10_000;
 const CODE_MAX = 99_999;
@@ -15,6 +15,33 @@ const CODE_ATTEMPTS = 25;
 
 function generateCode(): string {
   return String(Math.floor(Math.random() * (CODE_MAX - CODE_MIN + 1)) + CODE_MIN);
+}
+
+function hasSnapshot(row: TeamMemberRow): boolean {
+  return row.full_name !== null || row.wat_iam !== null || row.email !== null;
+}
+
+function joinName(first: string | null, last: string | null): string | null {
+  return [first, last].filter(Boolean).join(" ").trim() || null;
+}
+
+function toAdminMember(row: TeamMemberRow, profile?: ProfileFields): AdminTeamMember {
+  if (hasSnapshot(row) || !profile) {
+    return {
+      userId: row.user_id,
+      joinedAt: row.joined_at,
+      fullName: row.full_name,
+      watIam: row.wat_iam,
+      email: row.email,
+    };
+  }
+  return {
+    userId: row.user_id,
+    joinedAt: row.joined_at,
+    fullName: joinName(profile.firstName, profile.lastName),
+    watIam: profile.watIam,
+    email: null,
+  };
 }
 
 async function assertTeamOperationsAllowed(events: EventsRepository, eventId: string) {
@@ -43,8 +70,9 @@ export class TeamsService {
     this.hub.publish(eventId, { type: "event_stats", eventId, data: stats });
   }
 
-  async create(eventId: string, userId: string, input: CreateTeamInput): Promise<Team> {
+  async create(eventId: string, member: MemberIdentity, input: CreateTeamInput): Promise<Team> {
     const event = await assertTeamOperationsAllowed(this.events, eventId);
+    const userId = member.userId;
 
     const existingMembership = await this.repository.getMembershipForUser(userId, eventId);
     if (existingMembership) {
@@ -67,14 +95,15 @@ export class TeamsService {
       eventId: event.id,
       code,
       name: input.name?.trim() || null,
-      creatorUserId: userId,
+      creator: member,
     });
     await this.publishStats(event.id);
     return team;
   }
 
-  async joinByCode(eventId: string, code: string, userId: string): Promise<Team> {
+  async joinByCode(eventId: string, code: string, member: MemberIdentity): Promise<Team> {
     const event = await assertTeamOperationsAllowed(this.events, eventId);
+    const userId = member.userId;
 
     const team = await this.repository.findByCode(event.id, code);
     if (!team) throw new HttpError(404, "No team with that code");
@@ -93,7 +122,7 @@ export class TeamsService {
     await this.repository.addMember({
       teamId: team.id,
       eventId: event.id,
-      userId,
+      member,
     });
     await this.publishStats(event.id);
     return team;
@@ -159,25 +188,21 @@ export class TeamsService {
       })
     );
 
-    // One batched profiles read for every member across all teams.
-    const userIds = rows.flatMap((r) => r.memberRows.map((m) => m.user_id));
-    const profiles = this.profiles
-      ? await this.profiles.getMany(userIds, accessToken)
-      : new Map();
+    // Rosters come from the identity snapshot in team_members. Members who
+    // joined before that existed have no snapshot; for those only, fall back
+    // to one batched read of the club `profiles` table (names + WatIAM, no email).
+    const legacyIds = rows.flatMap((r) =>
+      r.memberRows.filter((m) => !hasSnapshot(m)).map((m) => m.user_id)
+    );
+    const profiles =
+      this.profiles && legacyIds.length > 0
+        ? await this.profiles.getMany(legacyIds, accessToken)
+        : new Map<string, ProfileFields>();
 
     return rows
       .map(({ team, memberRows, score }) => ({
         team,
-        members: memberRows.map((m) => {
-          const profile = profiles.get(m.user_id);
-          return {
-            userId: m.user_id,
-            joinedAt: m.joined_at,
-            firstName: profile?.firstName ?? null,
-            lastName: profile?.lastName ?? null,
-            watIam: profile?.watIam ?? null,
-          };
-        }),
+        members: memberRows.map((m) => toAdminMember(m, profiles.get(m.user_id))),
         score,
       }))
       .sort((a, b) => compareTeamScores(a.score, b.score));

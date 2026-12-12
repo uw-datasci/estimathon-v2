@@ -33,9 +33,9 @@ const adminMemberObject = {
   properties: {
     userId: { type: "string" },
     joinedAt: { type: "string" },
-    firstName: { type: ["string", "null"] },
-    lastName: { type: ["string", "null"] },
+    fullName: { type: ["string", "null"] },
     watIam: { type: ["string", "null"] },
+    email: { type: ["string", "null"] },
   },
 } as const;
 
@@ -78,7 +78,7 @@ export const teamsSchema = {
   },
   listForEventAdmin: {
     tags: ["teams", "admin"],
-    summary: "All teams for an event with scores and member names/WatIAM (admin)",
+    summary: "All teams for an event with scores and member name/WatIAM/email (admin)",
     params: { type: "object", properties: { id: { type: "string" } } },
     response: {
       200: {

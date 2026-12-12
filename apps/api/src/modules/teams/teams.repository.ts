@@ -1,6 +1,6 @@
 import { pool, query, queryOne, transaction } from "@estimathon/db";
 import type { Team } from "@estimathon/types";
-import type { TeamMemberRow, TeamRow } from "./teams.types";
+import type { MemberIdentity, TeamMemberRow, TeamRow } from "./teams.types";
 
 export class TeamsRepository {
   private static rowToTeam(row: TeamRow): Team {
@@ -82,7 +82,7 @@ export class TeamsRepository {
     eventId: string;
     code: string;
     name: string | null;
-    creatorUserId: string;
+    creator: MemberIdentity;
   }): Promise<Team> {
     return transaction(async (tx) => {
       const [teamRow] = await tx.query<TeamRow>(
@@ -91,17 +91,37 @@ export class TeamsRepository {
       );
       if (!teamRow) throw new Error("Insert team returned no row");
       await tx.query(
-        `INSERT INTO team_members (team_id, event_id, user_id) VALUES ($1, $2, $3)`,
-        [teamRow.id, input.eventId, input.creatorUserId]
+        `INSERT INTO team_members (team_id, event_id, user_id, full_name, wat_iam, email)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          teamRow.id,
+          input.eventId,
+          input.creator.userId,
+          input.creator.fullName,
+          input.creator.watIam,
+          input.creator.email,
+        ]
       );
       return TeamsRepository.rowToTeam(teamRow);
     });
   }
 
-  async addMember(input: { teamId: string; eventId: string; userId: string }): Promise<void> {
+  async addMember(input: {
+    teamId: string;
+    eventId: string;
+    member: MemberIdentity;
+  }): Promise<void> {
     await pool.query(
-      `INSERT INTO team_members (team_id, event_id, user_id) VALUES ($1, $2, $3)`,
-      [input.teamId, input.eventId, input.userId]
+      `INSERT INTO team_members (team_id, event_id, user_id, full_name, wat_iam, email)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        input.teamId,
+        input.eventId,
+        input.member.userId,
+        input.member.fullName,
+        input.member.watIam,
+        input.member.email,
+      ]
     );
   }
 

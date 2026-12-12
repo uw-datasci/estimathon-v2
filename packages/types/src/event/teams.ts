@@ -20,10 +20,16 @@ export interface TeamWithMembers extends Team {
   members: Array<TeamMember & { profile: Profile | null }>;
 }
 
-/** Team member as seen by staff: identity fields from the club `profiles` table. */
-export interface AdminTeamMember extends Pick<Profile, "firstName" | "lastName" | "watIam"> {
+/**
+ * Team member as seen by staff. Identity is snapshotted into `team_members`
+ * from the player's own session when they create/join a team.
+ */
+export interface AdminTeamMember {
   userId: string;
   joinedAt: string;
+  fullName: string | null;
+  watIam: string | null;
+  email: string | null;
 }
 
 /** One row of `GET /admin/events/:id/teams` (staff only). */
