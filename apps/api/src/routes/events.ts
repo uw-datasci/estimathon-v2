@@ -23,7 +23,10 @@ const eventsRoutes: FastifyPluginAsync = async (fastify) => {
   // a generous limit of its own instead of the per-user default.
   fastify.get(
     "/events/active",
-    { schema: eventsSchema.getActive, config: { rateLimit: { max: 500, timeWindow: "1 minute" } } },
+    {
+      schema: eventsSchema.getActive,
+      config: { rateLimit: { max: 500, timeWindow: "1 minute" } },
+    },
     controller.getActive
   );
   fastify.get(

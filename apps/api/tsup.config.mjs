@@ -1,4 +1,4 @@
-import { defineConfig } from "tsup"
+import { defineConfig } from "tsup";
 
 export default defineConfig({
   entry: ["src/server.ts", "src/routes/**/*.ts"],
@@ -15,7 +15,7 @@ export default defineConfig({
   outDir: "dist",
   dts: false,
   esbuildOptions(options) {
-    options.legalComments = "none"
-    options.chunkNames = "chunks/[name]-[hash]"
+    options.legalComments = "none";
+    options.chunkNames = "chunks/[name]-[hash]";
   },
-})
+});

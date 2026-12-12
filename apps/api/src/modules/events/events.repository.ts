@@ -1,6 +1,11 @@
 import { query, queryOne } from "@estimathon/db";
 import type { Event, EventStats } from "@estimathon/types";
-import type { CreateEventInput, EventRow, EventStatsRow, UpdateEventInput } from "./events.types";
+import type {
+  CreateEventInput,
+  EventRow,
+  EventStatsRow,
+  UpdateEventInput,
+} from "./events.types";
 
 export class EventsRepository {
   private static readonly recentlyEndedWindowHours = 24;

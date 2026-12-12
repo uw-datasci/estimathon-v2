@@ -60,7 +60,8 @@ export async function getSessionIdentity(): Promise<SessionIdentity | null> {
   if (error || !data.user) return null;
   const profile = await getProfile(data.user.id);
   const metadata = data.user.user_metadata ?? {};
-  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || undefined;
+  const fullName =
+    [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || undefined;
   const name =
     fullName ??
     (metadata.full_name as string | undefined) ??

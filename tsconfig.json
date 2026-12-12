@@ -1,4 +1,3 @@
 {
   "extends": "@estimathon/typescript-config/base.json"
 }
-

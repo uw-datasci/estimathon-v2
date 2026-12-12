@@ -201,8 +201,7 @@ export function EventLifecycleActions({ event, questionsCount }: Readonly<Props>
                   {event.questionCount} question{event.questionCount === 1 ? "" : "s"}{" "}
                   {event.questionCount === 1 ? "is" : "are"} set, and each team gets{" "}
                   {event.submissionCap} submissions total across the whole game. Double-check
-                  the prompts and answers - they can&apos;t be edited once the event is
-                  live.{" "}
+                  the prompts and answers - they can&apos;t be edited once the event is live.{" "}
                   <Link
                     href={`/admin/events/${event.id}/questions`}
                     className="underline underline-offset-2"

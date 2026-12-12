@@ -99,8 +99,8 @@ export function EventForm({ initial, mode }: Readonly<EventFormProps>) {
         <CardHeader>
           <CardTitle className="text-base">Basics</CardTitle>
           <CardDescription>
-            Name, duration, and team size. The event is created as a draft - add questions
-            and use the Start button on the event page when it&apos;s ready to go live.
+            Name, duration, and team size. The event is created as a draft - add questions and
+            use the Start button on the event page when it&apos;s ready to go live.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
@@ -138,9 +138,9 @@ export function EventForm({ initial, mode }: Readonly<EventFormProps>) {
         <CardHeader>
           <CardTitle className="text-base">Rules</CardTitle>
           <CardDescription>
-            The question count must be matched exactly - add exactly this many questions
-            before starting the event. The submission cap is each team&apos;s total guess
-            budget for the whole game, including revisions.
+            The question count must be matched exactly - add exactly this many questions before
+            starting the event. The submission cap is each team&apos;s total guess budget for
+            the whole game, including revisions.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">

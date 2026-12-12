@@ -9,7 +9,12 @@ interface ScorePanelProps {
   questionCount: number;
 }
 
-export function ScorePanel({ score, goodIntervals, remaining, questionCount }: ScorePanelProps) {
+export function ScorePanel({
+  score,
+  goodIntervals,
+  remaining,
+  questionCount,
+}: ScorePanelProps) {
   return (
     <Card>
       <CardContent>
