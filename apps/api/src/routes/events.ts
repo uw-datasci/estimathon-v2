@@ -9,7 +9,12 @@ import { QuestionsRepository } from "../modules/questions/questions.repository";
 const eventsRoutes: FastifyPluginAsync = async (fastify) => {
   const repository = new EventsRepository();
   const questionsRepository = new QuestionsRepository();
-  const service = new EventsService(repository, fastify.eventHub, questionsRepository);
+  const service = new EventsService(
+    repository,
+    fastify.eventHub,
+    questionsRepository,
+    fastify.eventCache
+  );
   const controller = new EventsController(service);
 
   // Public - used by the marketing landing page for the countdown. Unauthenticated,

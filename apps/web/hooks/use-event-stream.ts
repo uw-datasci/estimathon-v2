@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clientConfig } from "@/config/client";
 import type {
   EventStats,
@@ -141,11 +141,26 @@ export function postEditingPresence(
   });
 }
 
-export function useLeaderboardQuery(eventId: string, initial: LeaderboardEntry[]) {
-  const queryClient = useQueryClient();
-  return {
-    data: queryClient.getQueryData<LeaderboardEntry[]>(leaderboardQueryKey(eventId)) ?? initial,
-  };
+async function fetchLeaderboard(eventId: string): Promise<LeaderboardEntry[]> {
+  const res = await fetch(`/api/events/${encodeURIComponent(eventId)}/leaderboard`);
+  if (!res.ok) throw new Error(`Leaderboard request failed (${res.status})`);
+  const body = (await res.json()) as { leaderboard: LeaderboardEntry[] };
+  return body.leaderboard;
+}
+
+/**
+ * The event's leaderboard, kept live by useEventStream (which writes SSE
+ * "leaderboard" messages into this query). Pass `initial` when the page
+ * already rendered it on the server; without it, it's fetched after mount so
+ * the page doesn't wait on it.
+ */
+export function useLeaderboardQuery(eventId: string, initial?: LeaderboardEntry[]) {
+  const query = useQuery({
+    queryKey: leaderboardQueryKey(eventId),
+    queryFn: () => fetchLeaderboard(eventId),
+    initialData: initial,
+  });
+  return { data: query.data ?? [] };
 }
 
 export function useEventStatsQuery(eventId: string, initial: EventStats) {

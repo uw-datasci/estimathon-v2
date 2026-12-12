@@ -1,6 +1,7 @@
 import type { Event, EventStats } from "@estimathon/types";
 import type { EventHub } from "../realtime/event-hub";
 import { QuestionsRepository } from "../questions/questions.repository";
+import type { EventCache } from "./event.cache";
 import { EventsRepository } from "./events.repository";
 import type { CreateEventInput, UpdateEventInput } from "./events.types";
 
@@ -33,7 +34,8 @@ export class EventsService {
   constructor(
     private readonly repository: EventsRepository,
     private readonly hub?: EventHub,
-    private readonly questions?: QuestionsRepository
+    private readonly questions?: QuestionsRepository,
+    private readonly cache?: EventCache
   ) {}
 
   async getActive(): Promise<Event | null> {
@@ -86,6 +88,7 @@ export class EventsService {
 
     const updated = await this.repository.update(id, patch);
     if (!updated) throw new HttpError(404, "Event not found");
+    this.cache?.invalidateEvent(id);
     if (input.status !== undefined && input.status !== existing.status) {
       this.broadcastStatus(updated);
     }
@@ -118,6 +121,7 @@ export class EventsService {
       status: "active",
     });
     if (!updated) throw new HttpError(404, "Event not found");
+    this.cache?.invalidateEvent(id);
     this.broadcastStatus(updated);
     return updated;
   }
@@ -130,6 +134,7 @@ export class EventsService {
       pausedAt: new Date().toISOString(),
     });
     if (!updated) throw new HttpError(404, "Event not found");
+    this.cache?.invalidateEvent(id);
     this.broadcastStatus(updated);
     return updated;
   }
@@ -146,6 +151,7 @@ export class EventsService {
       pausedAt: null,
     });
     if (!updated) throw new HttpError(404, "Event not found");
+    this.cache?.invalidateEvent(id);
     this.broadcastStatus(updated);
     return updated;
   }

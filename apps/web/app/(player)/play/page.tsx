@@ -3,44 +3,30 @@ import { proxyApiJson } from "@/lib/api/proxy";
 import { getAccessToken, getSessionIdentity } from "@/lib/auth/session";
 import { hasEventStarted } from "@/lib/event/helpers";
 import { PlayClient } from "@/components/play/play-client";
-import type {
-  LeaderboardEntry,
-  MeResponse,
-  Question,
-  Submission,
-  TeamScore,
-} from "@estimathon/types";
+import type { PlayStateResponse } from "@estimathon/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlayPage() {
-  const me = await proxyApiJson<MeResponse>("/me");
-  if (me.status === 401 || !me.data) redirect("/");
+  // One API call for everything the page needs. The leaderboard isn't fetched
+  // here: PlayClient loads it after the page shows (issue #7).
+  const [state, accessToken, currentUser] = await Promise.all([
+    proxyApiJson<PlayStateResponse>("/me/play"),
+    getAccessToken(),
+    getSessionIdentity(),
+  ]);
+  if (state.status === 401) redirect("/");
+  // Anything else (e.g. a 503 when the server is busy) goes to the error
+  // boundary, which offers a retry, instead of bouncing the player to "/".
+  if (!state.data) {
+    throw new Error(`Couldn't load the game (${state.status}): ${state.error ?? "no data"}`);
+  }
 
-  const { event, team } = me.data;
+  const { event, team, questions, submissions, score } = state.data;
   if (!event) redirect("/");
   if (!team) redirect("/onboarding");
   if (event.status !== "active") redirect("/results");
   if (!hasEventStarted(event.startsAt)) redirect("/waiting");
-
-  const [questionsResult, submissionsResult, scoreResult, leaderboardResult] =
-    await Promise.all([
-      proxyApiJson<{ questions: Question[] }>(
-        `/events/${encodeURIComponent(event.id)}/questions`
-      ),
-      proxyApiJson<{ submissions: Submission[] }>(
-        `/teams/${encodeURIComponent(team.id)}/submissions`
-      ),
-      proxyApiJson<TeamScore>(`/teams/${encodeURIComponent(team.id)}/score`),
-      proxyApiJson<{ leaderboard: LeaderboardEntry[] }>(
-        `/events/${encodeURIComponent(event.id)}/leaderboard`
-      ),
-    ]);
-
-  const [accessToken, currentUser] = await Promise.all([
-    getAccessToken(),
-    getSessionIdentity(),
-  ]);
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
@@ -48,10 +34,10 @@ export default async function PlayPage() {
         <PlayClient
           event={event}
           team={team}
-          questions={questionsResult.data?.questions ?? []}
-          initialSubmissions={submissionsResult.data?.submissions ?? []}
+          questions={questions}
+          initialSubmissions={submissions}
           initialScore={
-            scoreResult.data ?? {
+            score ?? {
               teamId: team.id,
               score: 0,
               goodIntervals: 0,
@@ -59,7 +45,6 @@ export default async function PlayPage() {
               evaluations: [],
             }
           }
-          initialLeaderboard={leaderboardResult.data?.leaderboard ?? []}
           accessToken={accessToken}
           currentUser={currentUser}
         />

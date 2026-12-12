@@ -11,7 +11,9 @@ export function getPool(): Pool {
   if (_pool) return _pool;
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is not set");
-  _pool = new Pool({ connectionString: databaseUrl });
+  // Fail fast when every connection is busy instead of queueing forever: a
+  // saturated pool then surfaces as a 503 the client can retry (issue #7).
+  _pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 5000 });
   return _pool;
 }
 

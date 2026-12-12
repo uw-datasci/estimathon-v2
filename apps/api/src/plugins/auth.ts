@@ -5,7 +5,7 @@
  * Supabase Auth; this server only verifies and trusts it. We do not have a
  * Supabase client here, but we do read `public.profiles` directly over
  * PostgREST (same Supabase project as the main site) using the caller's own
- * token, since the API has no local profile store - see `profile-cache.ts`.
+ * token, since the API has no local profile store - see `profile.cache.ts`.
  *
  * Verification uses the project's JWKS (asymmetric signing keys). Public keys are
  * fetched from `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`.
@@ -23,7 +23,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import type { JWTPayload } from "jose";
 import { isStaffRole, parseUserRole, type AuthenticatedUser } from "@estimathon/types";
-import { ProfileCache } from "./profile-cache";
+import { ProfileCache } from "./profile.cache";
 
 interface SupabaseJWTPayload extends JWTPayload {
   sub: string;

@@ -75,6 +75,14 @@ export class TeamsRepository {
     );
   }
 
+  /** Every member of every team in the event, for building the leaderboard in one query. */
+  async listMembersForEvent(eventId: string): Promise<TeamMemberRow[]> {
+    return query<TeamMemberRow>(
+      `SELECT * FROM team_members WHERE event_id = $1 ORDER BY joined_at ASC`,
+      [eventId]
+    );
+  }
+
   /**
    * Create a team + add the creator as the first member, atomically.
    */

@@ -9,7 +9,7 @@ import { QuestionsService } from "../modules/questions/questions.service";
 const questionsRoutes: FastifyPluginAsync = async (fastify) => {
   const questionsRepo = new QuestionsRepository();
   const eventsRepo = new EventsRepository();
-  const service = new QuestionsService(questionsRepo, eventsRepo);
+  const service = new QuestionsService(questionsRepo, eventsRepo, fastify.eventCache);
   const controller = new QuestionsController(service);
 
   // Player

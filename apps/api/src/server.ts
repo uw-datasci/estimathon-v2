@@ -27,6 +27,20 @@ export async function buildServer() {
 
   await registerPlugins(server);
 
+  // A saturated DB pool rejects with this once connectionTimeoutMillis passes
+  // (packages/db/src/postgres.ts). Answer 503 so clients can retry, instead of
+  // a generic 500. Everything else falls through to Fastify's default handler.
+  server.setErrorHandler((error, request, reply) => {
+    if (
+      error instanceof Error &&
+      error.message.includes("timeout exceeded when trying to connect")
+    ) {
+      request.log.warn({ url: request.url }, "db pool saturated");
+      return reply.code(503).send({ error: "Server busy, try again" });
+    }
+    return reply.send(error);
+  });
+
   await server.register(autoLoad, {
     dir: join(__dirname, "routes"),
     forceESM: true,

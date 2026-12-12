@@ -2,11 +2,15 @@ import "fastify";
 import type { AuthenticatedUser } from "@estimathon/types";
 import type { EventHub } from "./modules/realtime/event-hub";
 import type { EditingPresenceStore } from "./modules/realtime/editing-presence";
+import type { EventCache } from "./modules/events/event.cache";
+import type { LeaderboardService } from "./modules/leaderboard/leaderboard.service";
 
 declare module "fastify" {
   interface FastifyInstance {
     eventHub: EventHub;
     editingPresence: EditingPresenceStore;
+    eventCache: EventCache;
+    leaderboard: LeaderboardService;
     config: {
       NODE_ENV: string;
       PORT: string;

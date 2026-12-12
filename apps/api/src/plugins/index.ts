@@ -5,7 +5,8 @@
  * plugins can read `fastify.config`), then helmet, CORS, auth (decorates
  * request.user / provides require* guards) - which must precede rate limiting
  * so its keyGenerator can key on the authenticated user rather than IP -
- * then rate limiting, and finally OpenAPI docs in non-production only.
+ * then rate limiting, realtime, the shared caches (which publish through the
+ * realtime hub), and finally OpenAPI docs in non-production only.
  */
 import type { FastifyInstance } from "fastify";
 
@@ -15,6 +16,7 @@ import { registerEnv } from "./env";
 import { registerHelmet } from "./helmet";
 import { registerRateLimit } from "./rate-limit";
 import { registerRealtime } from "./realtime";
+import { registerServices } from "./services";
 import { registerSwagger } from "./swagger";
 
 export async function registerPlugins(fastify: FastifyInstance) {
@@ -24,6 +26,7 @@ export async function registerPlugins(fastify: FastifyInstance) {
   await registerAuth(fastify);
   await registerRateLimit(fastify);
   await registerRealtime(fastify);
+  await registerServices(fastify);
 
   if (fastify.config.NODE_ENV !== "production") await registerSwagger(fastify);
 }

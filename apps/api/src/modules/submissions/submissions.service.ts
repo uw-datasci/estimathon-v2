@@ -1,7 +1,6 @@
-import type { Submission, TeamScore } from "@estimathon/types";
+import type { Event, Submission, TeamScore } from "@estimathon/types";
 import { HttpError } from "../events/events.service";
-import { EventsRepository } from "../events/events.repository";
-import { QuestionsRepository } from "../questions/questions.repository";
+import type { EventCache } from "../events/event.cache";
 import { TeamsRepository } from "../teams/teams.repository";
 import { SubmissionsRepository } from "./submissions.repository";
 import { computeTeamScore } from "../../utils/scoring";
@@ -11,8 +10,7 @@ export class SubmissionsService {
   constructor(
     private readonly submissions: SubmissionsRepository,
     private readonly teams: TeamsRepository,
-    private readonly events: EventsRepository,
-    private readonly questions: QuestionsRepository,
+    private readonly cache: EventCache,
     private readonly realtime?: RealtimeDeps
   ) {}
 
@@ -29,7 +27,7 @@ export class SubmissionsService {
       throw new HttpError(403, "You're not on this team");
     }
 
-    const event = await this.events.findById(team.eventId);
+    const event = await this.cache.getEvent(team.eventId);
     if (!event) throw new HttpError(404, "Event not found");
     if (event.status !== "active") {
       throw new HttpError(400, "Event isn't active");
@@ -60,8 +58,9 @@ export class SubmissionsService {
       throw new HttpError(400, "Invalid range");
     }
 
-    const question = await this.questions.findById(input.questionId);
-    if (question?.eventId !== event.id) throw new HttpError(404, "Question not found");
+    const questions = await this.cache.getQuestions(event.id);
+    const question = questions.find((q) => q.id === input.questionId);
+    if (!question) throw new HttpError(404, "Question not found");
 
     const submission = await this.submissions.insert({
       teamId: team.id,
@@ -71,12 +70,17 @@ export class SubmissionsService {
       maxValue: input.maxValue,
     });
 
-    const teamScore = await this.computeTeamScore(team.id, event.id);
-    await this.broadcastSubmission(event.id, team, submission, teamScore, question.prompt);
+    const teamScore = await this.computeTeamScore(team.id, event);
+    this.broadcastSubmission(event.id, team, submission, teamScore, question.prompt);
     return { submission, teamScore };
   }
 
-  private async broadcastSubmission(
+  /**
+   * Pushes this team's new score and the submission right away (no DB work),
+   * then leaves the leaderboard and stats to a debounced background publish
+   * so the submitter isn't waiting on a full leaderboard rebuild.
+   */
+  private broadcastSubmission(
     eventId: string,
     team: { id: string; code: string; name: string | null },
     submission: Submission,
@@ -110,10 +114,7 @@ export class SubmissionsService {
         submittedAt: submission.submittedAt,
       },
     });
-    await leaderboard.publishLeaderboard(eventId);
-
-    const stats = await this.events.stats(eventId);
-    hub.publish(eventId, { type: "event_stats", eventId, data: stats });
+    leaderboard.schedulePublish(eventId);
   }
 
   async listForTeam(teamId: string, userId: string): Promise<Submission[]> {
@@ -129,18 +130,16 @@ export class SubmissionsService {
   async getTeamScore(teamId: string): Promise<TeamScore> {
     const team = await this.teams.findById(teamId);
     if (!team) throw new HttpError(404, "Team not found");
-    return this.computeTeamScore(team.id, team.eventId);
+    const event = await this.cache.getEvent(team.eventId);
+    if (!event) throw new HttpError(404, "Event not found");
+    return this.computeTeamScore(team.id, event);
   }
 
-  async computeTeamScore(teamId: string, eventId: string): Promise<TeamScore> {
-    const [submissions, allQuestions, event] = await Promise.all([
+  private async computeTeamScore(teamId: string, event: Event): Promise<TeamScore> {
+    const [submissions, allQuestions] = await Promise.all([
       this.submissions.listForTeam(teamId),
-      this.questions.listForEvent(eventId, {
-        includeAnswer: true,
-      }),
-      this.events.findById(eventId),
+      this.cache.getQuestions(event.id),
     ]);
-    if (!event) throw new HttpError(404, "Event not found");
     const result = computeTeamScore(
       submissions.map((s) => ({
         questionId: s.questionId,

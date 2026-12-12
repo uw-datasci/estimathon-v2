@@ -1,4 +1,4 @@
-import { pool, query, queryOne } from "@estimathon/db";
+import { query, queryOne } from "@estimathon/db";
 import type { Question } from "@estimathon/types";
 import type { QuestionRow } from "./questions.types";
 
@@ -90,7 +90,12 @@ export class QuestionsRepository {
     return row ? rowToQuestion(row, true) : null;
   }
 
-  async delete(id: string): Promise<void> {
-    await pool.query(`DELETE FROM questions WHERE id = $1`, [id]);
+  /** Deletes the question and returns its event id, or null if it didn't exist. */
+  async delete(id: string): Promise<string | null> {
+    const row = await queryOne<{ event_id: string }>(
+      `DELETE FROM questions WHERE id = $1 RETURNING event_id`,
+      [id]
+    );
+    return row?.event_id ?? null;
   }
 }

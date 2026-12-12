@@ -7,10 +7,15 @@ import { MeService } from "../modules/me/me.service";
 
 const meRoutes: FastifyPluginAsync = async (fastify) => {
   const repository = new MeRepository();
-  const service = new MeService(repository);
+  const service = new MeService(repository, fastify.eventCache);
   const controller = new MeController(service);
 
   fastify.get("/me", { schema: meSchema.get, preHandler: fastify.requireAuth }, controller.get);
+  fastify.get(
+    "/me/play",
+    { schema: meSchema.getPlayState, preHandler: fastify.requireAuth },
+    controller.getPlayState
+  );
 };
 
 export default meRoutes;
