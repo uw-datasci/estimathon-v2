@@ -11,7 +11,14 @@ import { EventWinners } from "@/components/admin/event-winners";
 import { proxyApiJson } from "@/lib/api/proxy";
 import { getAccessToken } from "@/lib/auth/session";
 import { formatRange, statusVariant } from "@/lib/event/helpers";
-import type { Event, EventStats, LeaderboardEntry, Question } from "@estimathon/types";
+import type {
+  AdminTeamMember,
+  AdminTeamRow,
+  Event,
+  EventStats,
+  LeaderboardEntry,
+  Question,
+} from "@estimathon/types";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +52,16 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   };
   const leaderboard = leaderboardResult.data?.leaderboard ?? [];
   const hasEnded = event.status === "ended" || event.status === "archived";
+
+  // Winner rosters (names + WatIAM) come only from the staff endpoint, never
+  // the public leaderboard. Fetched after the event lookup so drafts skip it.
+  const rosters: Record<string, AdminTeamMember[]> = {};
+  if (hasEnded) {
+    const teamsResult = await proxyApiJson<{ teams: AdminTeamRow[] }>(
+      `/admin/events/${encodeURIComponent(eventId)}/teams`
+    );
+    for (const row of teamsResult.data?.teams ?? []) rosters[row.team.id] = row.members;
+  }
 
   return (
     <AdminShell
@@ -85,7 +102,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           </CardContent>
         </Card>
 
-        {hasEnded && <EventWinners leaderboard={leaderboard} />}
+        {hasEnded && <EventWinners leaderboard={leaderboard} rosters={rosters} />}
 
         <EventHighlights
           eventId={event.id}

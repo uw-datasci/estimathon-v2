@@ -1,4 +1,5 @@
 import type { Profile } from "../auth/user.js";
+import type { TeamScore } from "./scoring.js";
 
 export interface Team {
   id: string;
@@ -17,4 +18,17 @@ export interface TeamMember {
 
 export interface TeamWithMembers extends Team {
   members: Array<TeamMember & { profile: Profile | null }>;
+}
+
+/** Team member as seen by staff: identity fields from the club `profiles` table. */
+export interface AdminTeamMember extends Pick<Profile, "firstName" | "lastName" | "watIam"> {
+  userId: string;
+  joinedAt: string;
+}
+
+/** One row of `GET /admin/events/:id/teams` (staff only). */
+export interface AdminTeamRow {
+  team: Team;
+  members: AdminTeamMember[];
+  score: TeamScore;
 }

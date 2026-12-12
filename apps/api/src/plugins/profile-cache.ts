@@ -14,6 +14,8 @@
 const TTL_MS = 5 * 60 * 1000;
 const NEGATIVE_TTL_MS = 30 * 1000;
 const SWEEP_INTERVAL_MS = 60 * 1000;
+/** Ids per `id=in.(...)` request; keeps the URL well under gateway limits. */
+const BATCH_SIZE = 100;
 
 export interface ProfileFields {
   firstName: string | null;
@@ -24,6 +26,7 @@ export interface ProfileFields {
 const EMPTY_PROFILE: ProfileFields = { firstName: null, lastName: null, watIam: null };
 
 interface ProfileRow {
+  id?: string;
   first_name: string | null;
   last_name: string | null;
   wat_iam: string | null;
@@ -55,26 +58,102 @@ export class ProfileCache {
     return value;
   }
 
-  private async fetchProfile(userId: string, token: string): Promise<ProfileFields> {
-    if (!this.supabaseUrl || !this.publishableKey) {
-      this.log.warn(
-        "profileCache: SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY not configured, returning empty profile"
-      );
-      return EMPTY_PROFILE;
+  /**
+   * Profiles for many users in batched PostgREST requests (cache hits skipped).
+   * Only admins can read other users' rows (RLS `is_exec_or_admin`), so call
+   * this with a staff token. Ids missing from the result are left out of the
+   * map and NOT negative-cached: under RLS a missing row may just be hidden
+   * from this caller, and caching it would blank that user's own `get()`.
+   */
+  async getMany(userIds: string[], token: string): Promise<Map<string, ProfileFields>> {
+    const result = new Map<string, ProfileFields>();
+    const misses: string[] = [];
+    const now = Date.now();
+    for (const id of new Set(userIds)) {
+      const cached = this.entries.get(id);
+      if (cached && cached.expiresAt > now) result.set(id, cached.value);
+      else misses.push(id);
     }
+    if (misses.length === 0) return result;
+
+    if (!this.isConfigured()) return result;
+
+    const chunks: string[][] = [];
+    for (let i = 0; i < misses.length; i += BATCH_SIZE) {
+      chunks.push(misses.slice(i, i + BATCH_SIZE));
+    }
+    await Promise.all(chunks.map((ids) => this.fetchBatch(ids, token, result)));
+    return result;
+  }
+
+  private async fetchBatch(
+    ids: string[],
+    token: string,
+    into: Map<string, ProfileFields>
+  ): Promise<void> {
+    try {
+      const res = await fetch(
+        this.profilesUrl("id,first_name,last_name,wat_iam", `in.(${ids.join(",")})`),
+        {
+          headers: this.headers(token),
+        }
+      );
+      if (!res.ok) {
+        this.log.warn(
+          { status: res.status, count: ids.length },
+          "profileCache: batch profiles fetch failed"
+        );
+        return;
+      }
+      const rows = (await res.json()) as ProfileRow[];
+      const expiresAt = Date.now() + TTL_MS;
+      for (const row of rows) {
+        if (!row.id) continue;
+        const value = ProfileCache.rowToFields(row);
+        this.entries.set(row.id, { value, expiresAt });
+        into.set(row.id, value);
+      }
+    } catch (err) {
+      this.log.warn(
+        { err: (err as Error).message, count: ids.length },
+        "profileCache: batch profiles fetch threw"
+      );
+    }
+  }
+
+  private isConfigured(): boolean {
+    if (this.supabaseUrl && this.publishableKey) return true;
+    this.log.warn(
+      "profileCache: SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY not configured, returning empty profile"
+    );
+    return false;
+  }
+
+  private profilesUrl(select: string, idFilter: string): URL {
+    const url = new URL("/rest/v1/profiles", this.supabaseUrl);
+    url.searchParams.set("select", select);
+    url.searchParams.set("id", idFilter);
+    return url;
+  }
+
+  private headers(token: string): Record<string, string> {
+    return { apikey: this.publishableKey, Authorization: `Bearer ${token}` };
+  }
+
+  private static rowToFields(row: ProfileRow): ProfileFields {
+    return { firstName: row.first_name, lastName: row.last_name, watIam: row.wat_iam };
+  }
+
+  private async fetchProfile(userId: string, token: string): Promise<ProfileFields> {
+    if (!this.isConfigured()) return EMPTY_PROFILE;
 
     try {
-      const url = new URL("/rest/v1/profiles", this.supabaseUrl);
-      url.searchParams.set("select", "first_name,last_name,wat_iam");
-      url.searchParams.set("id", `eq.${userId}`);
-
-      const res = await fetch(url, {
-        headers: {
-          apikey: this.publishableKey,
-          Authorization: `Bearer ${token}`,
-          Accept: "application/vnd.pgrst.object+json",
-        },
-      });
+      const res = await fetch(
+        this.profilesUrl("first_name,last_name,wat_iam", `eq.${userId}`),
+        {
+          headers: { ...this.headers(token), Accept: "application/vnd.pgrst.object+json" },
+        }
+      );
 
       // 406 = PGRST116 (no row matched .single()); a real "no profile yet".
       if (res.status === 406) {
@@ -95,11 +174,7 @@ export class ProfileCache {
       }
 
       const row = (await res.json()) as ProfileRow;
-      const value: ProfileFields = {
-        firstName: row.first_name,
-        lastName: row.last_name,
-        watIam: row.wat_iam,
-      };
+      const value = ProfileCache.rowToFields(row);
       this.entries.set(userId, { value, expiresAt: Date.now() + TTL_MS });
       return value;
     } catch (err) {

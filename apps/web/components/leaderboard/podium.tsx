@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Card, CardContent } from "@estimathon/ui/components/card";
 import { ScoreCounter } from "@/components/play/score-counter";
@@ -11,6 +12,11 @@ interface PodiumProps {
   highlightTeamId?: string | null;
   /** Tint places gold / silver / bronze and label them 1st / 2nd / 3rd. */
   medals?: boolean;
+  /**
+   * Optional content under each pillar (e.g. the admin winners roster),
+   * rendered in its own row so uneven heights don't shift the bars.
+   */
+  renderDetails?: (entry: LeaderboardEntry) => ReactNode;
 }
 
 const ORDER = [1, 0, 2] as const;
@@ -21,14 +27,19 @@ const MEDALS = [
   { label: "3rd", text: "text-orange-700 dark:text-orange-500", bar: "bg-orange-700/40" },
 ] as const;
 
-export function Podium({ entries, highlightTeamId, medals = false }: PodiumProps) {
+export function Podium({
+  entries,
+  highlightTeamId,
+  medals = false,
+  renderDetails,
+}: PodiumProps) {
   const prefersReduced = useReducedMotion();
   const top = entries.slice(0, 3);
   if (top.length === 0) return null;
 
   const heights = ["h-28", "h-36", "h-24"];
 
-  return (
+  const pillars = (
     <div className="grid grid-cols-3 items-end gap-3">
       {ORDER.map((slot, displayIndex) => {
         const entry = top[slot];
@@ -70,6 +81,24 @@ export function Podium({ entries, highlightTeamId, medals = false }: PodiumProps
           </motion.div>
         );
       })}
+    </div>
+  );
+
+  if (!renderDetails) return pillars;
+
+  return (
+    <div className="grid gap-4">
+      {pillars}
+      <div className="grid grid-cols-3 items-start gap-3">
+        {ORDER.map((slot, displayIndex) => {
+          const entry = top[slot];
+          return (
+            <div key={entry?.teamId ?? `empty-${displayIndex}`} className="min-w-0">
+              {entry && renderDetails(entry)}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

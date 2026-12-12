@@ -45,7 +45,7 @@ export class TeamsController {
   async listForEventAdmin(request: FastifyRequest, reply: FastifyReply) {
     const { id: eventId } = request.params as { id: string };
     return handle(reply, async () => {
-      const teams = await this.service.listForEventAdmin(eventId);
+      const teams = await this.service.listForEventAdmin(eventId, request.accessToken!);
       return { teams };
     });
   }

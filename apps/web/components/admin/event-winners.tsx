@@ -3,13 +3,16 @@
 import { Trophy } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@estimathon/ui/components/card";
 import { Podium } from "@/components/leaderboard/podium";
-import type { LeaderboardEntry } from "@estimathon/types";
+import { TeamMemberList } from "@/components/admin/team-member-list";
+import type { AdminTeamMember, LeaderboardEntry } from "@estimathon/types";
 
 interface EventWinnersProps {
   leaderboard: LeaderboardEntry[];
+  /** Staff-only rosters keyed by team id, from `/admin/events/:id/teams`. */
+  rosters: Record<string, AdminTeamMember[]>;
 }
 
-export function EventWinners({ leaderboard }: EventWinnersProps) {
+export function EventWinners({ leaderboard, rosters }: EventWinnersProps) {
   return (
     <Card>
       <CardHeader>
@@ -22,7 +25,13 @@ export function EventWinners({ leaderboard }: EventWinnersProps) {
         {leaderboard.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">No teams competed.</p>
         ) : (
-          <Podium entries={leaderboard} medals />
+          <Podium
+            entries={leaderboard}
+            medals
+            renderDetails={(entry) => (
+              <TeamMemberList members={rosters[entry.teamId] ?? []} compact />
+            )}
+          />
         )}
       </CardContent>
     </Card>

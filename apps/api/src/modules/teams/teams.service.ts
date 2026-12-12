@@ -1,4 +1,5 @@
-import type { Team } from "@estimathon/types";
+import type { AdminTeamRow, Team } from "@estimathon/types";
+import type { ProfileCache } from "../../plugins/profile-cache";
 import { HttpError } from "../events/events.service";
 import { EventsRepository } from "../events/events.repository";
 import { QuestionsRepository } from "../questions/questions.repository";
@@ -6,7 +7,7 @@ import { compareTeamScores, computeTeamScore } from "../../utils/scoring";
 import type { EventHub } from "../realtime/event-hub";
 import { SubmissionsRepository } from "../submissions/submissions.repository";
 import { TeamsRepository } from "./teams.repository";
-import type { AdminTeamDetail, CreateTeamInput } from "./teams.types";
+import type { CreateTeamInput } from "./teams.types";
 
 const CODE_MIN = 10_000;
 const CODE_MAX = 99_999;
@@ -31,7 +32,8 @@ export class TeamsService {
     private readonly events: EventsRepository,
     private readonly submissions?: SubmissionsRepository,
     private readonly questions?: QuestionsRepository,
-    private readonly hub?: EventHub
+    private readonly hub?: EventHub,
+    private readonly profiles?: ProfileCache
   ) {}
 
   /** Recompute and broadcast live join/progress counters after a roster change. */
@@ -121,7 +123,7 @@ export class TeamsService {
     };
   }
 
-  async listForEventAdmin(eventId: string): Promise<AdminTeamDetail[]> {
+  async listForEventAdmin(eventId: string, accessToken: string): Promise<AdminTeamRow[]> {
     if (!this.submissions || !this.questions) {
       throw new HttpError(500, "Admin teams not configured");
     }
@@ -153,16 +155,31 @@ export class TeamsService {
           questionInputs,
           event.questionCount
         );
-        return {
-          team,
-          members: memberRows.map((r) => ({
-            userId: r.user_id,
-            joinedAt: r.joined_at,
-          })),
-          score: { teamId: team.id, ...scored },
-        };
+        return { team, memberRows, score: { teamId: team.id, ...scored } };
       })
     );
-    return rows.sort((a, b) => compareTeamScores(a.score, b.score));
+
+    // One batched profiles read for every member across all teams.
+    const userIds = rows.flatMap((r) => r.memberRows.map((m) => m.user_id));
+    const profiles = this.profiles
+      ? await this.profiles.getMany(userIds, accessToken)
+      : new Map();
+
+    return rows
+      .map(({ team, memberRows, score }) => ({
+        team,
+        members: memberRows.map((m) => {
+          const profile = profiles.get(m.user_id);
+          return {
+            userId: m.user_id,
+            joinedAt: m.joined_at,
+            firstName: profile?.firstName ?? null,
+            lastName: profile?.lastName ?? null,
+            watIam: profile?.watIam ?? null,
+          };
+        }),
+        score,
+      }))
+      .sort((a, b) => compareTeamScores(a.score, b.score));
   }
 }

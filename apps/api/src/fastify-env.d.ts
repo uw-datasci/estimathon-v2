@@ -2,11 +2,13 @@ import "fastify";
 import type { AuthenticatedUser } from "@estimathon/types";
 import type { EventHub } from "./modules/realtime/event-hub";
 import type { EditingPresenceStore } from "./modules/realtime/editing-presence";
+import type { ProfileCache } from "./plugins/profile-cache";
 
 declare module "fastify" {
   interface FastifyInstance {
     eventHub: EventHub;
     editingPresence: EditingPresenceStore;
+    profileCache: ProfileCache;
     config: {
       NODE_ENV: string;
       PORT: string;
@@ -21,5 +23,6 @@ declare module "fastify" {
 
   interface FastifyRequest {
     user?: AuthenticatedUser;
+    accessToken?: string;
   }
 }
