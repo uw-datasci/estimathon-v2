@@ -16,8 +16,7 @@ const teamsRoutes: FastifyPluginAsync = async (fastify) => {
     eventsRepo,
     new SubmissionsRepository(),
     new QuestionsRepository(),
-    fastify.eventHub,
-    fastify.profileCache
+    fastify.eventHub
   );
   const controller = new TeamsController(service);
 

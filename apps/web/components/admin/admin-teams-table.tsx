@@ -1,8 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
-import { ChevronRight } from "lucide-react";
-import { Button } from "@estimathon/ui/components/button";
+import { Fragment } from "react";
 import {
   Table,
   TableBody,
@@ -13,6 +11,7 @@ import {
 } from "@estimathon/ui/components/table";
 import { cn } from "@estimathon/ui/lib/utils";
 import { MemberEmail, memberDisplayName } from "@/components/admin/team-member-list";
+import { ExpandAllButton, ExpandChevron, useExpandedSet } from "@/components/admin/expandable";
 import type { AdminTeamRow } from "@estimathon/types";
 
 interface AdminTeamsTableProps {
@@ -26,30 +25,18 @@ const COLUMNS = 7;
 
 /** Teams ranked by score; click a row to expand its roster. */
 export function AdminTeamsTable({ teams, teamSizeCap, summary }: AdminTeamsTableProps) {
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const allOpen = teams.length > 0 && open.size === teams.length;
-
-  const toggle = (teamId: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(teamId)) next.delete(teamId);
-      else next.add(teamId);
-      return next;
-    });
+  const {
+    isOpen: isTeamOpen,
+    toggle,
+    allOpen,
+    toggleAll,
+  } = useExpandedSet(teams.map((t) => t.team.id));
 
   return (
     <div className="grid gap-4">
       <div className="flex min-h-8 items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">{summary}</p>
-        {teams.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setOpen(allOpen ? new Set() : new Set(teams.map((t) => t.team.id)))}
-          >
-            {allOpen ? "Collapse all" : "Expand all"}
-          </Button>
-        )}
+        {teams.length > 0 && <ExpandAllButton allOpen={allOpen} onToggle={toggleAll} />}
       </div>
       <Table>
         <TableHeader>
@@ -74,7 +61,7 @@ export function AdminTeamsTable({ teams, teamSizeCap, summary }: AdminTeamsTable
             </TableRow>
           ) : (
             teams.map(({ team, members, score }, index) => {
-              const isOpen = open.has(team.id);
+              const isOpen = isTeamOpen(team.id);
               const panelId = `team-${team.id}-members`;
               return (
                 <Fragment key={team.id}>
@@ -91,13 +78,7 @@ export function AdminTeamsTable({ teams, teamSizeCap, summary }: AdminTeamsTable
                         aria-label={`${isOpen ? "Hide" : "Show"} members of ${team.name ?? team.code}`}
                         className="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
-                        <ChevronRight
-                          className={cn(
-                            "size-4 transition-transform motion-reduce:transition-none",
-                            isOpen && "rotate-90"
-                          )}
-                          aria-hidden
-                        />
+                        <ExpandChevron open={isOpen} />
                       </button>
                     </TableCell>
                     <TableCell className="font-medium tabular-nums">{index + 1}</TableCell>

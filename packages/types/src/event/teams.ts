@@ -1,4 +1,3 @@
-import type { Profile } from "../auth/user.js";
 import type { TeamScore } from "./scoring.js";
 
 export interface Team {
@@ -7,17 +6,6 @@ export interface Team {
   code: string;
   name: string | null;
   createdAt: string;
-}
-
-export interface TeamMember {
-  userId: string;
-  teamId: string;
-  eventId: string;
-  joinedAt: string;
-}
-
-export interface TeamWithMembers extends Team {
-  members: Array<TeamMember & { profile: Profile | null }>;
 }
 
 /**

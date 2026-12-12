@@ -1,16 +1,5 @@
-import type { Team, Profile } from "@estimathon/types";
-
 export interface CreateTeamInput {
   name?: string | null;
-}
-
-export interface TeamDetail {
-  team: Team;
-  members: Array<{
-    userId: string;
-    joinedAt: string;
-    profile: Profile | null;
-  }>;
 }
 
 export interface TeamRow {

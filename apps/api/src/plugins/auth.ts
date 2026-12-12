@@ -18,11 +18,6 @@
  * Request augmentation:
  *   request.user          - { id, email, role, firstName, lastName, watIam }
  *                            when a valid token is present
- *   request.accessToken   - the verified bearer token (for RLS-scoped reads
- *                            such as `fastify.profileCache.getMany`)
- *
- * Instance decorators:
- *   fastify.profileCache  - shared ProfileCache (see `profile-cache.ts`)
  */
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -82,13 +77,10 @@ export async function registerAuth(fastify: FastifyInstance) {
     fastify.log
   );
   fastify.addHook("onClose", async () => profileCache.dispose());
-  fastify.decorate("profileCache", profileCache);
 
   if (!jwks) fastify.log.warn("SUPABASE_URL is not set");
 
-  async function verify(
-    request: FastifyRequest
-  ): Promise<{ user: AuthenticatedUser; token: string } | null> {
+  async function verify(request: FastifyRequest): Promise<AuthenticatedUser | null> {
     if (!jwks || !issuer) {
       request.log.warn("auth: jwks/issuer not configured (SUPABASE_URL missing?)");
       return null;
@@ -112,8 +104,7 @@ export async function registerAuth(fastify: FastifyInstance) {
         request.log.warn({ payload }, "auth: token missing sub");
         return null;
       }
-      const user = await payloadToUser(payload as SupabaseJWTPayload, token, profileCache);
-      return { user, token };
+      return await payloadToUser(payload as SupabaseJWTPayload, token, profileCache);
     } catch (err) {
       request.log.warn(
         { err: (err as Error).message, issuer, tokenPrefix: token.slice(0, 24) },
@@ -126,11 +117,8 @@ export async function registerAuth(fastify: FastifyInstance) {
   // Always-on hook: populate request.user when a valid token is present, but
   // do not reject - routes opt in via requireAuth / requireAdmin.
   fastify.addHook("onRequest", async (request) => {
-    const verified = await verify(request);
-    if (verified) {
-      request.user = verified.user;
-      request.accessToken = verified.token;
-    }
+    const user = await verify(request);
+    if (user) request.user = user;
   });
 
   fastify.decorate(

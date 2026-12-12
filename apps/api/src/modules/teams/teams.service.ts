@@ -1,5 +1,4 @@
 import type { AdminTeamMember, AdminTeamRow, Team } from "@estimathon/types";
-import type { ProfileCache, ProfileFields } from "../../plugins/profile-cache";
 import { HttpError } from "../events/events.service";
 import { EventsRepository } from "../events/events.repository";
 import { QuestionsRepository } from "../questions/questions.repository";
@@ -17,30 +16,13 @@ function generateCode(): string {
   return String(Math.floor(Math.random() * (CODE_MAX - CODE_MIN + 1)) + CODE_MIN);
 }
 
-function hasSnapshot(row: TeamMemberRow): boolean {
-  return row.full_name !== null || row.wat_iam !== null || row.email !== null;
-}
-
-function joinName(first: string | null, last: string | null): string | null {
-  return [first, last].filter(Boolean).join(" ").trim() || null;
-}
-
-function toAdminMember(row: TeamMemberRow, profile?: ProfileFields): AdminTeamMember {
-  if (hasSnapshot(row) || !profile) {
-    return {
-      userId: row.user_id,
-      joinedAt: row.joined_at,
-      fullName: row.full_name,
-      watIam: row.wat_iam,
-      email: row.email,
-    };
-  }
+function toAdminMember(row: TeamMemberRow): AdminTeamMember {
   return {
     userId: row.user_id,
     joinedAt: row.joined_at,
-    fullName: joinName(profile.firstName, profile.lastName),
-    watIam: profile.watIam,
-    email: null,
+    fullName: row.full_name,
+    watIam: row.wat_iam,
+    email: row.email,
   };
 }
 
@@ -59,8 +41,7 @@ export class TeamsService {
     private readonly events: EventsRepository,
     private readonly submissions?: SubmissionsRepository,
     private readonly questions?: QuestionsRepository,
-    private readonly hub?: EventHub,
-    private readonly profiles?: ProfileCache
+    private readonly hub?: EventHub
   ) {}
 
   /** Recompute and broadcast live join/progress counters after a roster change. */
@@ -152,7 +133,7 @@ export class TeamsService {
     };
   }
 
-  async listForEventAdmin(eventId: string, accessToken: string): Promise<AdminTeamRow[]> {
+  async listForEventAdmin(eventId: string): Promise<AdminTeamRow[]> {
     if (!this.submissions || !this.questions) {
       throw new HttpError(500, "Admin teams not configured");
     }
@@ -184,27 +165,14 @@ export class TeamsService {
           questionInputs,
           event.questionCount
         );
-        return { team, memberRows, score: { teamId: team.id, ...scored } };
+        return {
+          team,
+          // Identity snapshot taken from the member's session at create/join.
+          members: memberRows.map(toAdminMember),
+          score: { teamId: team.id, ...scored },
+        };
       })
     );
-
-    // Rosters come from the identity snapshot in team_members. Members who
-    // joined before that existed have no snapshot; for those only, fall back
-    // to one batched read of the club `profiles` table (names + WatIAM, no email).
-    const legacyIds = rows.flatMap((r) =>
-      r.memberRows.filter((m) => !hasSnapshot(m)).map((m) => m.user_id)
-    );
-    const profiles =
-      this.profiles && legacyIds.length > 0
-        ? await this.profiles.getMany(legacyIds, accessToken)
-        : new Map<string, ProfileFields>();
-
-    return rows
-      .map(({ team, memberRows, score }) => ({
-        team,
-        members: memberRows.map((m) => toAdminMember(m, profiles.get(m.user_id))),
-        score,
-      }))
-      .sort((a, b) => compareTeamScores(a.score, b.score));
+    return rows.sort((a, b) => compareTeamScores(a.score, b.score));
   }
 }

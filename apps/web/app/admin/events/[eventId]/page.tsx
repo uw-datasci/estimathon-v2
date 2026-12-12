@@ -53,7 +53,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   const leaderboard = leaderboardResult.data?.leaderboard ?? [];
   const hasEnded = event.status === "ended" || event.status === "archived";
 
-  // Winner rosters (names + WatIAM) come only from the staff endpoint, never
+  // Winner rosters (name, WatIAM, email) come only from the staff endpoint, never
   // the public leaderboard. Fetched after the event lookup so drafts skip it.
   const rosters: Record<string, AdminTeamMember[]> = {};
   if (hasEnded) {
