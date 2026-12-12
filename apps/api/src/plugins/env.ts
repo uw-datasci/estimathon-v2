@@ -9,13 +9,17 @@ import fastifyEnv from "@fastify/env";
 
 const schema = {
   type: "object",
+  // Secrets the API can't run without: startup fails, naming the missing key.
+  required: ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "DATABASE_URL"],
   properties: {
     NODE_ENV: { type: "string", default: "development" },
     PORT: { type: "string", default: "8000" },
     HOST: { type: "string", default: "localhost" },
     CORS_ORIGIN: { type: "string", default: "" },
-    SUPABASE_URL: { type: "string", default: "" },
-    SUPABASE_PUBLISHABLE_KEY: { type: "string", default: "" },
+    SUPABASE_URL: { type: "string", minLength: 1 },
+    SUPABASE_PUBLISHABLE_KEY: { type: "string", minLength: 1 },
+    // Read by @estimathon/db from process.env; listed here so startup fails without it.
+    DATABASE_URL: { type: "string", minLength: 1 },
   },
 } as const;
 
